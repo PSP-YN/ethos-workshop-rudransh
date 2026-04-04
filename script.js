@@ -1,9 +1,16 @@
+/**
+ * UniSync Modern Frontend Scripts
+ * Optimized for performance and smooth micro-interactions.
+ */
+
 document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
     initMobileMenu();
     initScrollEffects();
+    initIntersectionObserver();
     initThemeToggle();
 });
+
 // ==================== THEME TOGGLE ====================
 function initThemeToggle() {
     const root = document.documentElement;
@@ -11,12 +18,10 @@ function initThemeToggle() {
 
     if (!toggleBtn) return;
 
-    const storedTheme = localStorage.getItem('color-scheme');
-    const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-    const initialTheme = storedTheme || (systemPrefersDark ? 'dark' : 'light');
-    root.setAttribute('data-color-scheme', initialTheme);
-    toggleBtn.textContent = initialTheme === 'dark' ? '☀️' : '🌙';
+    // Default to dark mode if no scheme is stored
+    const storedTheme = localStorage.getItem('color-scheme') || 'dark';
+    root.setAttribute('data-color-scheme', storedTheme);
+    toggleBtn.textContent = storedTheme === 'dark' ? '☀️' : '🌙';
 
     toggleBtn.addEventListener('click', () => {
         const current = root.getAttribute('data-color-scheme');
@@ -31,46 +36,41 @@ function initThemeToggle() {
 // ==================== NAVIGATION ====================
 function initNavigation() {
     const navLinks = document.querySelectorAll('.nav-link');
+    
+    // Smooth scroll for anchor links
     navLinks.forEach(link => {
         link.addEventListener('click', (e) => {
-            e.preventDefault();
-            const targetId = link.getAttribute('href');
-            const targetElement = document.querySelector(targetId);
-            if (targetElement) {
-                const navHeight = document.querySelector('.navbar').offsetHeight;
-                const targetPosition = targetElement.offsetTop - navHeight;
-                window.scrollTo({
-                    top: targetPosition,
-                    behavior: 'smooth'
-                });
-                closeMobileMenu();
+            const href = link.getAttribute('href');
+            if (href.startsWith('#')) {
+                e.preventDefault();
+                const targetElement = document.querySelector(href);
+                if (targetElement) {
+                    const navHeight = document.querySelector('.navbar').offsetHeight;
+                    const targetPosition = targetElement.getBoundingClientRect().top + window.scrollY - navHeight;
+                    
+                    window.scrollTo({
+                        top: targetPosition,
+                        behavior: 'smooth'
+                    });
+                    closeMobileMenu();
+                }
             }
         });
     });
 
-    // Button actions
-    const primaryBtns = document.querySelectorAll('.btn-primary');
-    const secondaryBtns = document.querySelectorAll('.btn-secondary');
-    
-    primaryBtns.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            if (btn.getAttribute('href') === '#') {
+    // Mock notification for dead links
+    const buttons = document.querySelectorAll('a.btn-primary, a.btn-secondary, a.btn-text');
+    buttons.forEach(btn => {
+        if (btn.getAttribute('href') === '#') {
+            btn.addEventListener('click', (e) => {
                 e.preventDefault();
                 showNotification('Feature coming soon!', 'info');
-            }
-        });
-    });
-
-    secondaryBtns.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            if (btn.getAttribute('href') === '#' || btn.tagName === 'BUTTON') {
-                e.preventDefault();
-                showNotification('Feature coming soon!', 'info');
-            }
-        });
+            });
+        }
     });
 }
 
+// ==================== MOBILE MENU ====================
 function initMobileMenu() {
     const burger = document.querySelector('.burger');
     if (burger) {
@@ -78,60 +78,84 @@ function initMobileMenu() {
             toggleMobileMenu();
         });
     }
+
+    // Close menu on escape key
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeMobileMenu();
+    });
 }
 
 function toggleMobileMenu() {
     const burger = document.querySelector('.burger');
     const navLinks = document.querySelector('.nav-links');
-    const navActions = document.querySelector('.nav-actions');
     
-    burger.classList.toggle('active');
-    
-    if (navLinks) {
-        navLinks.style.display = navLinks.style.display === 'flex' ? 'none' : 'flex';
-    }
-    if (navActions) {
-        navActions.style.display = navActions.style.display === 'flex' ? 'none' : 'flex';
-    }
+    if (burger) burger.classList.toggle('active');
+    if (navLinks) navLinks.classList.toggle('active');
 }
 
 function closeMobileMenu() {
     const burger = document.querySelector('.burger');
     const navLinks = document.querySelector('.nav-links');
-    const navActions = document.querySelector('.nav-actions');
     
     if (burger && burger.classList.contains('active')) {
         burger.classList.remove('active');
     }
-    if (navLinks) navLinks.style.display = 'none';
-    if (navActions) navActions.style.display = 'none';
+    if (navLinks && navLinks.classList.contains('active')) {
+        navLinks.classList.remove('active');
+    }
 }
 
-// ==================== SCROLL EFFECTS ====================
+// ==================== SCROLL EFFECTS (THROTTLED/RAF) ====================
 function initScrollEffects() {
     const navbar = document.querySelector('.navbar');
-    
+    let isTicking = false;
+
     window.addEventListener('scroll', () => {
-        const scrollTop = window.scrollY;
-        if (scrollTop > 10) {
-            navbar.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)';
-        } else {
-            navbar.style.boxShadow = '0 1px 2px 0 rgba(0, 0, 0, 0.05)';
+        if (!isTicking) {
+            window.requestAnimationFrame(() => {
+                const scrollTop = window.scrollY;
+                if (scrollTop > 20) {
+                    navbar.style.boxShadow = '0 10px 30px -10px rgba(0, 0, 0, 0.2)';
+                    navbar.style.padding = '0';
+                } else {
+                    navbar.style.boxShadow = 'none';
+                    navbar.style.padding = '0.5rem 0';
+                }
+                isTicking = false;
+            });
+            isTicking = true;
         }
-        fadeInOnScroll();
     });
+
+    // Trigger once on load
+    window.dispatchEvent(new Event('scroll'));
 }
 
-function fadeInOnScroll() {
-    const elements = document.querySelectorAll('.feature-item, .step-card');
+// ==================== INTERSECTION OBSERVER (REVEALS) ====================
+function initIntersectionObserver() {
+    const revealElements = document.querySelectorAll('.reveal');
     
-    elements.forEach(element => {
-        const rect = element.getBoundingClientRect();
-        const isVisible = rect.top < window.innerHeight * 0.85;
-        
-        if (isVisible && !element.classList.contains('visible')) {
-            element.classList.add('visible');
-        }
+    // Fallback for missing elements
+    if (!revealElements.length) return;
+
+    const observerOptions = {
+        root: null,
+        rootMargin: '0px 0px -50px 0px',
+        threshold: 0.15
+    };
+
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('active');
+                // Optional: Stop observing once revealed
+                observer.unobserve(entry.target);
+            }
+        });
+    }, observerOptions);
+
+    revealElements.forEach(el => {
+        revealObserver.observe(el);
     });
 }
 
@@ -144,61 +168,41 @@ function showNotification(message, type = 'info') {
     notification.className = `notification notification-${type}`;
     notification.textContent = message;
     
-    const bgColor = type === 'success' ? '#10B981' : type === 'error' ? '#EF4444' : '#3B82F6';
-    
+    // Dynamic styling based on theme variables handled via JS for exact colors
     notification.style.cssText = `
         position: fixed;
-        top: 100px;
-        right: 20px;
+        bottom: 30px;
+        right: 30px;
         padding: 1rem 1.5rem;
-        background: ${bgColor};
-        color: white;
-        border-radius: 0.5rem;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        background: var(--color-surface);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        color: var(--color-text);
+        border: 1px solid var(--color-brand-cyan);
+        border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(0, 229, 255, 0.2);
         z-index: 10000;
         font-weight: 500;
         max-width: 400px;
+        transform: translateY(100px);
+        opacity: 0;
+        transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease;
     `;
     
     document.body.appendChild(notification);
     
+    // Slide in
+    requestAnimationFrame(() => {
+        notification.style.transform = 'translateY(0)';
+        notification.style.opacity = '1';
+    });
+    
+    // Slide out
     setTimeout(() => {
-        notification.remove();
+        notification.style.transform = 'translateY(100px)';
+        notification.style.opacity = '0';
+        setTimeout(() => notification.remove(), 400); // Wait for transition
     }, 3000);
 }
 
-// ==================== EVENT LISTENERS ====================
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeMobileMenu();
-});
-
-// Burger menu styles
-const style = document.createElement('style');
-style.textContent = `
-    .burger.active span:nth-child(1) {
-        transform: rotate(45deg) translate(8px, 8px);
-    }
-    .burger.active span:nth-child(2) {
-        opacity: 0;
-    }
-    .burger.active span:nth-child(3) {
-        transform: rotate(-45deg) translate(7px, -7px);
-    }
-    @media (max-width: 768px) {
-        .nav-links, .nav-actions {
-            position: absolute;
-            top: 70px;
-            left: 0;
-            width: 100%;
-            background: white;
-            flex-direction: column;
-            padding: 1.5rem;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-            gap: 1rem;
-            border-bottom: 1px solid #E5E7EB;
-        }
-    }
-`;
-document.head.appendChild(style);
-
-console.log('UniSync initialized successfully!'); 
+console.log('UniSync Modern initialized successfully!');
